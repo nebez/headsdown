@@ -141,12 +141,39 @@ function renderLibrary() {
   $('#deck-count').textContent = decks.length;
   $('#deck-count').setAttribute('aria-label', decks.length + ' decks');
 }
+let sheetDismissal;
+const sheetInner = $('#sheet-inner');
 function showSheet(markup) {
-  $('#sheet-inner').innerHTML =
+  sheetDismissal = null;
+  sheetInner.inert = false;
+  sheetInner.innerHTML =
     '<button type="button" class="sheet-close" aria-label="Close">' + icon('close') + '</button>' + markup;
-  $('.sheet-close').onclick = () => sheet.close();
-  if (!sheet.open) sheet.showModal();
+  $('.sheet-close').onclick = dismissSheet;
+  if (!sheet.open) {
+    sheet.showModal();
+    // Give the dialog and native backdrop a starting position before they enter.
+    sheet.getBoundingClientRect();
+  }
+  sheet.classList.add('presented');
   placeUpdateNotice();
+}
+function dismissSheet() {
+  if (!sheet.open || sheetDismissal) return sheetDismissal;
+  sheetInner.inert = true;
+  sheet.classList.remove('presented');
+  const transitions = sheet.getAnimations();
+  if (!transitions.length) {
+    sheet.close();
+    return;
+  }
+  // Keep the native modal active through its exit. Reopening cancels this dismissal.
+  const dismissal = Promise.allSettled(transitions.map((animation) => animation.finished)).then(() => {
+    if (sheetDismissal !== dismissal) return;
+    sheetDismissal = null;
+    sheet.close();
+  });
+  sheetDismissal = dismissal;
+  return dismissal;
 }
 function setup(item, launcher) {
   deck = item;
@@ -186,25 +213,25 @@ function step(symbol, title, body) {
 }
 function help() {
   showSheet(
-    '<img class="help-mark" src="./public/icons/mark.svg" alt=""><h2 id="sheet-title" class="sheet-title">How to play</h2><ol class="help-steps">' +
+    '<div class="help-heading"><img src="./public/icons/mark.svg" alt=""><h2 id="sheet-title" class="sheet-title">How to play</h2></div><ol class="help-steps">' +
       step(
         'phone',
         'Face your friends',
-        'Pick a deck and a timer. Turn your phone sideways to start. Hold it to your forehead with the screen facing your friends. Rotate to portrait to pause.',
+        'Pick a deck and timer. Hold your phone sideways against your forehead, screen facing your friends.',
       ) +
       step(
         'chat',
         'Guess the card',
-        'Your friends give clues without saying the answer. Say your guesses out loud.',
+        'Your friends give clues without saying the answer. Guess out loud.',
       ) +
       step(
         'down',
-        'Tilt down for correct',
-        'Point the screen at the floor when you get it. Tilt up toward the ceiling to pass. Face the screen toward your friends again before the next tilt.',
+        'Tilt to score',
+        'Point the screen down for a correct guess or up to pass.',
       ) +
-      '</ol><p class="sheet-desc">On a computer, use the down arrow for correct and the up arrow to pass.</p><button class="dark-btn sheet-done">Got it</button>',
+      '</ol><button class="dark-btn sheet-done">Got it</button>',
   );
-  $('.sheet-done').onclick = () => sheet.close();
+  $('.sheet-done').onclick = dismissSheet;
 }
 function installationHelp() {
   const apple =
@@ -241,7 +268,7 @@ function installationHelp() {
       instructions +
       '</ol><button class="dark-btn sheet-done">Got it</button>',
   );
-  $('.sheet-done').onclick = () => sheet.close();
+  $('.sheet-done').onclick = dismissSheet;
 }
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
@@ -266,7 +293,11 @@ $('#install').onclick = async () => {
 $('#help').onclick = help;
 $('#featured').onclick = (event) => setup(decks[0], event.currentTarget);
 sheet.addEventListener('click', (event) => {
-  if (event.target === sheet) sheet.close();
+  if (event.target === sheet) dismissSheet();
+});
+sheet.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  dismissSheet();
 });
 sheet.addEventListener('close', () => {
   if (requestInProgress && !sheet.open) releaseRoundAudio();
@@ -346,11 +377,8 @@ function confirmEnd() {
   showSheet(
     '<h2 id="sheet-title" class="sheet-title confirm-title">End this round?</h2><p class="sheet-desc">Your guesses so far will be counted.</p><div class="summary-actions"><button class="light-btn" id="continue">Keep playing</button><button class="dark-btn" id="end">End round</button></div>',
   );
-  $('#continue').onclick = () => sheet.close();
-  $('#end').onclick = () => {
-    sheet.close();
-    session?.finish();
-  };
+  $('#continue').onclick = dismissSheet;
+  $('#end').onclick = () => session?.finish();
 }
 async function startGame(event) {
   if (requestInProgress) return;
@@ -364,7 +392,7 @@ async function startGame(event) {
   cleanRound();
   const [, permission] = await Promise.all([beginRoundAudio(), requestMotion()]);
   requestInProgress = false;
-  if (!sheet.open || !start.isConnected) {
+  if (!sheet.open || sheetDismissal || !start.isConnected) {
     releaseRoundAudio();
     return;
   }
@@ -380,8 +408,12 @@ async function startGame(event) {
     start.disabled = false;
     return;
   }
+  await dismissSheet();
+  if (sheet.open) {
+    releaseRoundAudio();
+    return;
+  }
   phase = 'countdown';
-  sheet.close();
   libraryPage.hidden = true;
   roundPage.hidden = false;
   setGameTheme(deck.id);
@@ -531,9 +563,8 @@ function beginRound() {
   session.start();
   $('#word').focus({ preventScroll: true });
 }
-function results(records) {
+async function results(records) {
   phase = 'results';
-  if (sheet.open) sheet.close();
   cleanRound();
   playCue('finish');
   const correct = records.filter((row) => row.outcome === 'correct').length;
@@ -573,7 +604,8 @@ function results(records) {
   $('#return-home').onclick = library;
   placeUpdateNotice();
   $('#replay').onclick = () => setup(deck);
-  $('.summary h1').focus({ preventScroll: true });
+  if (sheet.open) await dismissSheet();
+  if (phase === 'results' && !sheet.open) $('.summary h1').focus({ preventScroll: true });
 }
 window.addEventListener('keydown', (event) => {
   if (sheet.open || event.repeat || phase !== 'play') return;
