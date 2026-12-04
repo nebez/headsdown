@@ -97,6 +97,26 @@ export class RoundSession {
     }
   }
 
+  pause() {
+    if (this.state !== 'playing') return false;
+    this.remainingMs = this.deadline - Date.now();
+    if (this.remainingMs <= 0) {
+      this.updateClock();
+      return false;
+    }
+    this.state = 'paused';
+    clearTimeout(this.timer);
+    return true;
+  }
+
+  resume() {
+    if (this.state !== 'paused') return false;
+    this.deadline = Date.now() + this.remainingMs;
+    this.state = 'playing';
+    this.updateClock();
+    return true;
+  }
+
   mark(outcome) {
     if (this.state !== 'playing' || (outcome !== 'correct' && outcome !== 'pass')) return false;
     if (Date.now() >= this.deadline) {
@@ -116,7 +136,7 @@ export class RoundSession {
   }
 
   finish() {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' && this.state !== 'paused') return;
     this.stop();
     this.onEnd([...this.results]);
   }

@@ -2,7 +2,11 @@
 
 [Play Heads Down](https://nebez.github.io/headsdown/)
 
-Pick one of 15 decks, choose a 30-, 60-, or 90-second round, and hold your phone sideways against your forehead. Your friends describe the card while you guess. Tilt the screen toward the floor for a correct answer or toward the ceiling to pass. Bring it back upright between cards. The buttons and the down/up arrow keys also work.
+Pick one of 15 decks, choose a 30-, 60-, or 90-second round, and hold your phone sideways against your forehead. Your friends describe the card while you guess. Tilt the screen toward the floor for a correct answer or toward the ceiling to pass. Between cards, bring the screen back to face your friends while keeping the phone sideways. The buttons and the down/up arrow keys also work.
+
+The three-second countdown starts in landscape. Rotating the screen to portrait pauses the countdown or the current round. Turn sideways again to continue with the same card and time. If the screen stays in portrait, check your phone’s rotation lock.
+
+A rising chime confirms a correct guess, and a buzzer marks a pass. The clock ticks through the final ten seconds, with double ticks for the last three. Each answer also has a visual cue, and the next card respects the device’s reduced-motion preference.
 
 The 15 decks contain 2,220 prompts. Movies, Animals, Food & Drink, Act It Out, and Everyday Things have 200 cards each. Six more decks have 150 cards each, and four have 80. Easy, Medium, and Hard labels estimate how much background knowledge a group will need. Cards are shuffled for every round, and the scorecard shows which guesses you got and which you passed.
 

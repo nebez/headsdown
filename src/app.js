@@ -1,5 +1,6 @@
 import { decks } from './decks.js';
 import { RoundSession, listenForTilts, requestMotion } from './round.js';
+import { playCue, silenceCues, unlockAudio } from './sound.js';
 import { initUpdates } from './updates.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -37,6 +38,8 @@ const sheet = $('#sheet');
 const roundPage = $('#round-page');
 const libraryPage = $('#library-page');
 const deckGrid = $('#deck-grid');
+const landscape = matchMedia('(orientation: landscape)');
+const themeColor = $('meta[name="theme-color"]');
 let deck = decks[0];
 let phase = 'library';
 let seconds = 60;
@@ -44,7 +47,8 @@ try {
   const saved = Number(localStorage.getItem('headsdown:seconds'));
   if ([30, 60, 90].includes(saved)) seconds = saved;
 } catch {}
-let session, stopTilts, countdownTimer, feedbackTimer, audio, wakeLock;
+let session, stopTilts, countdownTimer, feedbackTimer, wakeLock;
+let countdownMs, countdownDeadline;
 let requestInProgress = false;
 let applyUpdate = () => {};
 let standingBy = null;
@@ -134,7 +138,7 @@ function help() {
       step(
         'phone',
         'Face your friends',
-        'Pick a deck and a timer. Hold the phone sideways to your forehead with the screen facing your friends.',
+        'Pick a deck and a timer. Turn your phone sideways to start. Hold it to your forehead with the screen facing your friends. Rotate to portrait to pause.',
       ) +
       step(
         'chat',
@@ -144,7 +148,7 @@ function help() {
       step(
         'down',
         'Tilt down for correct',
-        'Point the screen at the floor when you get it. Tilt up toward the ceiling to pass. Return to upright for the next card.',
+        'Point the screen at the floor when you get it. Tilt up toward the ceiling to pass. Face the screen toward your friends again before the next tilt.',
       ) +
       '</ol><p class="sheet-desc">You can also tap the controls or use the down and up arrow keys.</p><button class="dark-btn sheet-done">Got it</button>',
   );
@@ -216,29 +220,13 @@ sheet.addEventListener('close', () => {
   if (phase === 'library') applyUpdate();
 });
 
-function unlockAudio() {
-  try {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio) return;
-    audio ??= new Audio();
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
-  } catch {}
+function setGameTheme(deckId) {
+  const root = document.documentElement;
+  if (deckId) root.dataset.deck = deckId;
+  else delete root.dataset.deck;
+  themeColor.content = getComputedStyle(root).backgroundColor;
 }
-function chime(notes) {
-  if (audio?.state !== 'running') return;
-  notes.forEach((freq, index) => {
-    const at = audio.currentTime + index * 0.09;
-    const voice = audio.createOscillator();
-    const gain = audio.createGain();
-    voice.frequency.value = freq;
-    gain.gain.setValueAtTime(0.001, at);
-    gain.gain.exponentialRampToValueAtTime(0.08, at + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.14);
-    voice.connect(gain).connect(audio.destination);
-    voice.start(at);
-    voice.stop(at + 0.15);
-  });
-}
+
 async function keepAwake() {
   if (!navigator.wakeLock || document.hidden || wakeLock || !['countdown', 'play'].includes(phase)) return;
   try {
@@ -255,8 +243,11 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', keepAwake);
 function cleanRound() {
-  clearInterval(countdownTimer);
+  clearTimeout(countdownTimer);
+  countdownDeadline = null;
   clearTimeout(feedbackTimer);
+  feedbackTimer = null;
+  silenceCues();
   session?.stop();
   session = null;
   stopTilts?.();
@@ -269,6 +260,7 @@ function cleanRound() {
 function library() {
   cleanRound();
   phase = 'library';
+  setGameTheme(null);
   roundPage.hidden = true;
   roundPage.replaceChildren();
   libraryPage.hidden = false;
@@ -282,7 +274,7 @@ function gameBar() {
     '" alt=""><span>' +
     deck.name +
     '</span></div>' +
-    '<div class="game-tools"><span class="timer">' +
+    '<div class="game-tools"><span class="timer" role="timer">' +
     icon('clock') +
     '<span><span id="time-left">' +
     seconds +
@@ -296,7 +288,7 @@ function confirmEnd() {
   if (phase === 'countdown') return library();
   if (phase !== 'play') return;
   showSheet(
-    '<h2 id="sheet-title" class="sheet-title confirm-title">End this round?</h2><p class="sheet-desc">Your guesses so far will be counted. The timer is still running.</p><div class="summary-actions"><button class="light-btn" id="continue">Keep playing</button><button class="dark-btn" id="end">End round</button></div>',
+    '<h2 id="sheet-title" class="sheet-title confirm-title">End this round?</h2><p class="sheet-desc">Your guesses so far will be counted.</p><div class="summary-actions"><button class="light-btn" id="continue">Keep playing</button><button class="dark-btn" id="end">End round</button></div>',
   );
   $('#continue').onclick = () => sheet.close();
   $('#end').onclick = () => {
@@ -323,51 +315,137 @@ async function startGame(event) {
   cleanRound();
   libraryPage.hidden = true;
   roundPage.hidden = false;
-  roundPage.dataset.deck = deck.id;
-  roundPage.innerHTML =
-    '<div class="game-shell">' +
-    gameBar() +
-    '<div class="word-panel get-ready"><img src="' +
-    art(deck) +
-    '" alt=""><h1 tabindex="-1">Get ready!</h1><p>Hold your phone to your forehead with the screen facing your friends.</p></div>' +
-    '<div class="countdown" aria-live="polite">3</div></div>';
+  setGameTheme(deck.id);
+  countdownMs = 3000;
+  roundPage.innerHTML = `<div class="game-shell">
+    ${gameBar()}
+    <section class="turn-screen" hidden>
+      <div class="turn-illustration" aria-hidden="true">
+        <span class="phone-outline"></span>
+        <span class="turn-phone"><img src="./public/icons/mark.svg" alt=""></span>
+        <svg class="turn-arrow" viewBox="0 0 60 44"><path d="M8 37C7 15 24 7 47 9m-9-7 11 8-12 8"/></svg>
+      </div>
+      <h1 tabindex="-1">Turn your phone</h1>
+      <p>Hold it sideways to start the countdown.</p>
+    </section>
+    <div id="round-content">
+      <section class="word-panel get-ready">
+        <h1 tabindex="-1">Get ready!</h1>
+        <div class="countdown" aria-live="polite">3</div>
+        <p>Hold the phone to your forehead with the screen facing your friends.</p>
+      </section>
+    </div>
+  </div>`;
   $('.quit').onclick = confirmEnd;
-  $('.get-ready h1').focus({ preventScroll: true });
-  stopTilts = listenForTilts((outcome) => {
-    if (phase === 'play' && !sheet.open) session.mark(outcome);
-  });
   keepAwake();
-  const startAt = Date.now() + 3000;
-  countdownTimer = setInterval(() => {
-    const remaining = Math.ceil((startAt - Date.now()) / 1000);
-    if (remaining > 0) {
-      $('.countdown').textContent = remaining;
-      return;
-    }
-    clearInterval(countdownTimer);
-    beginRound();
-  }, 100);
+  syncOrientation();
 }
+
+function advanceCountdown() {
+  if (!landscape.matches) return syncOrientation();
+  const msLeft = countdownDeadline - Date.now();
+  if (msLeft <= 0) {
+    countdownDeadline = null;
+    beginRound();
+    return;
+  }
+  const digit = Math.ceil(msLeft / 1000);
+  $('.countdown').textContent = digit;
+  countdownTimer = setTimeout(advanceCountdown, msLeft - (digit - 1) * 1000);
+}
+
+function clearFeedback() {
+  clearTimeout(feedbackTimer);
+  feedbackTimer = null;
+  const label = $('.game-feedback');
+  if (!label) return;
+  delete label.dataset.value;
+  label.replaceChildren();
+}
+
+function syncOrientation() {
+  if (phase !== 'countdown' && phase !== 'play') return;
+  const sideways = landscape.matches;
+  if (!sideways) {
+    if (countdownDeadline !== null) {
+      countdownMs = Math.max(0, countdownDeadline - Date.now());
+      countdownDeadline = null;
+      clearTimeout(countdownTimer);
+    }
+    if (session) {
+      session.pause();
+      if (phase === 'results') return;
+    }
+    stopTilts?.();
+    stopTilts = null;
+    clearFeedback();
+    silenceCues();
+  }
+
+  const turnScreen = $('.turn-screen');
+  turnScreen.hidden = sideways;
+  $('#round-content').hidden = !sideways;
+  $('.game-shell').classList.toggle('on-hold', !sideways);
+  if (!sideways) {
+    const paused = phase === 'play';
+    const heading = turnScreen.querySelector('h1');
+    heading.textContent = paused ? 'Round paused' : 'Turn your phone';
+    turnScreen.querySelector('p').textContent = paused
+      ? 'Turn sideways to continue with the same card.'
+      : 'Hold it sideways to start the countdown.';
+    if (!sheet.open) heading.focus({ preventScroll: true });
+    return;
+  }
+
+  stopTilts ??= listenForTilts(markCard);
+  if (phase === 'play') {
+    session.resume();
+    if (!sheet.open) $('#word').focus({ preventScroll: true });
+  } else if (countdownDeadline === null) {
+    $('.get-ready h1').focus({ preventScroll: true });
+    countdownDeadline = Date.now() + countdownMs;
+    advanceCountdown();
+  }
+}
+landscape.addEventListener('change', syncOrientation);
+
+function markCard(outcome) {
+  if (phase === 'play' && landscape.matches && !sheet.open && !feedbackTimer) session.mark(outcome);
+}
+
+function showFeedback({ outcome, word }) {
+  const label = $('.game-feedback');
+  const correct = outcome === 'correct';
+  label.dataset.value = outcome;
+  label.innerHTML = `<span class="feedback-title">${icon(correct ? 'check' : 'up')}${correct ? 'Correct!' : 'Passed'}</span><span class="feedback-word"></span>`;
+  label.querySelector('.feedback-word').textContent = word;
+  playCue(outcome);
+  $('#word').classList.remove('card-arrives');
+  feedbackTimer = setTimeout(() => {
+    clearFeedback();
+    $('#word').classList.add('card-arrives');
+  }, 500);
+}
+
 function beginRound() {
   phase = 'play';
-  roundPage.innerHTML =
-    '<div class="game-shell playing">' +
-    gameBar() +
-    '<div class="word-panel"><div class="game-feedback" role="status"></div><h1 class="word" id="word" aria-live="polite" tabindex="-1"></h1></div>' +
-    '<div><div class="game-controls"><button class="score-action" data-mark="pass" aria-label="Pass">' +
-    icon('up') +
-    'Pass</button>' +
-    '<button class="score-action" data-mark="correct" aria-label="Correct">' +
-    icon('down') +
-    'Correct</button></div><p class="game-hint">' +
-    (roundMotion === 'denied' || roundMotion === 'unavailable'
+  $('.game-shell').classList.add('playing');
+  $('#round-content').innerHTML = `
+    <div class="word-panel">
+      <div class="game-feedback" role="status"></div>
+      <h1 class="word" id="word" aria-live="polite" tabindex="-1"></h1>
+    </div>
+    <div><div class="game-controls">
+      <button class="score-action" data-mark="pass" aria-label="Pass">${icon('up')}Pass</button>
+      <button class="score-action" data-mark="correct" aria-label="Correct">${icon('down')}Correct</button>
+    </div><p class="game-hint"></p></div>`;
+  $('.game-hint').textContent =
+    roundMotion === 'denied' || roundMotion === 'unavailable'
       ? 'Motion unavailable. Tap a button or use the arrow keys.'
-      : 'Tilt up to pass · Tilt down for correct') +
-    '</p></div></div>';
-  $('.quit').onclick = confirmEnd;
-  roundPage
-    .querySelectorAll('[data-mark]')
-    .forEach((button) => (button.onclick = () => session.mark(button.dataset.mark)));
+      : 'Tilt up to pass · Tilt down for correct';
+  roundPage.querySelectorAll('[data-mark]').forEach((button) => {
+    button.onclick = () => markCard(button.dataset.mark);
+  });
   session = new RoundSession({
     words: deck.words,
     seconds,
@@ -376,21 +454,14 @@ function beginRound() {
     },
     onTick(left) {
       $('#time-left').textContent = left;
+      const urgent = left > 0 && left <= 10;
+      $('.timer').toggleAttribute('data-urgent', urgent);
+      if (urgent && landscape.matches && !document.hidden) playCue(left <= 3 ? 'urgent' : 'tick');
     },
-    onResult({ outcome }) {
-      const label = $('.game-feedback');
-      label.dataset.value = outcome;
-      label.textContent = outcome === 'correct' ? 'Correct!' : 'Passed';
-      chime(outcome === 'correct' ? [523, 659] : [349]);
-      clearTimeout(feedbackTimer);
-      feedbackTimer = setTimeout(() => {
-        label.textContent = '';
-        delete label.dataset.value;
-      }, 640);
-    },
+    onResult: showFeedback,
     onEnd: results,
   });
-  chime([440, 554]);
+  playCue('start');
   session.start();
   $('#word').focus({ preventScroll: true });
 }
@@ -398,7 +469,7 @@ function results(records) {
   phase = 'results';
   if (sheet.open) sheet.close();
   cleanRound();
-  chime([523, 659, 784]);
+  playCue('finish');
   const correct = records.filter((row) => row.outcome === 'correct').length;
   roundPage.innerHTML =
     '<section class="summary"><div class="summary-head"><img alt="" src="' +
@@ -442,7 +513,7 @@ window.addEventListener('keydown', (event) => {
   const keys = { ArrowDown: 'correct', ArrowUp: 'pass' };
   if (!keys[event.key]) return;
   event.preventDefault();
-  session.mark(keys[event.key]);
+  markCard(keys[event.key]);
 });
 renderLibrary();
 applyUpdate = initUpdates({

@@ -110,13 +110,72 @@ test('timeout completes without input', (t) => {
   assert.deepEqual(finishes, [[]]);
 });
 
-test('stopping a round silently cancels its timer', (t) => {
-  const { session, ticks, finishes } = setupRound(t);
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+test('pausing between ticks preserves the card and exact time across repeated rotations', (t) => {
+  const { session, ticks, cards, scores, finishes } = setupRound(t);
+  const clock = t.mock.timers;
+  clock.enable({ apis: ['Date', 'setTimeout'] });
   session.start();
-  session.stop();
-  t.mock.timers.tick(30_000);
-  assert.deepEqual(ticks, [30]);
+  session.mark('pass');
+  clock.tick(20_250);
+  assert.deepEqual(ticks, [30, 10]);
+  assert.equal(session.pause(), true);
+  clock.tick(60_000);
+  document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(session.mark('correct'), false);
+  assert.equal(session.pause(), false);
+  assert.equal(session.resume(), true);
+  assert.equal(session.resume(), false);
+  clock.tick(749);
+  assert.deepEqual(ticks, [30, 10]);
+  assert.equal(session.pause(), true);
+  clock.tick(60_000);
+  session.resume();
+  clock.tick(1);
+  assert.deepEqual(ticks, [30, 10, 9]);
+  assert.equal(cards.length, 2);
+  assert.deepEqual(scores, [{ word: cards[0], outcome: 'pass' }]);
+  clock.tick(8_999);
   assert.deepEqual(finishes, []);
-  assert.equal(session.mark('pass'), false);
+  clock.tick(1);
+  assert.deepEqual(finishes, [scores]);
+  assert.equal(session.resume(), false);
 });
+
+test('pausing a round at its deadline finishes it immediately', (t) => {
+  const { session, ticks, finishes } = setupRound(t);
+  let now = 0;
+  t.mock.method(Date, 'now', () => now);
+  session.start();
+  now = 30_000;
+  assert.equal(session.pause(), false);
+  assert.deepEqual(ticks, [30, 0]);
+  assert.deepEqual(finishes, [[]]);
+  assert.equal(session.resume(), false);
+});
+
+test('ending a paused round reports the score once and cannot be resumed', (t) => {
+  const { session, cards, finishes } = setupRound(t);
+  session.start();
+  session.mark('correct');
+  session.pause();
+  session.finish();
+  session.finish();
+  assert.deepEqual(finishes, [[{ word: cards[0], outcome: 'correct' }]]);
+  assert.equal(session.resume(), false);
+});
+
+for (const state of ['playing', 'paused']) {
+  test(`stopping a ${state} round silently cancels its timer`, (t) => {
+    const { session, ticks, finishes } = setupRound(t);
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+    session.start();
+    if (state === 'paused') session.pause();
+    session.stop();
+    t.mock.timers.tick(30_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.deepEqual(ticks, [30]);
+    assert.deepEqual(finishes, []);
+    assert.equal(session.resume(), false);
+    assert.equal(session.mark('pass'), false);
+  });
+}
