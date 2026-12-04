@@ -2,11 +2,11 @@
 
 [Play Heads Down](https://nebez.github.io/headsdown/)
 
-Pick one of 15 decks, choose a 30-, 60-, or 90-second round, and hold your phone sideways against your forehead. Your friends describe the card while you guess. Tilt the screen toward the floor for a correct answer or toward the ceiling to pass. Between cards, bring the screen back to face your friends while keeping the phone sideways. The buttons and the down/up arrow keys also work.
+Pick one of 15 decks, choose a 30-, 60-, or 90-second round, and hold your phone sideways against your forehead. Your friends describe the card while you guess. Tilt the screen toward the floor for a correct answer or toward the ceiling to pass. Between cards, bring the screen back to face your friends while keeping the phone sideways. On a computer, use the down arrow for correct and the up arrow to pass.
 
-The three-second countdown starts in landscape. Rotating the screen to portrait pauses the countdown or the current round. Turn sideways again to continue with the same card and time. If the screen stays in portrait, check your phone’s rotation lock.
+Hold the phone in landscape to hear “Three, two, one, go!” Each number plays as it appears, and the first card appears on “go.” The recordings are included for offline play. Rotating the screen to portrait pauses the countdown or the current round. Turn sideways again to continue. If the screen stays in portrait, check your phone’s rotation lock.
 
-A rising chime confirms a correct guess, and a buzzer marks a pass. The clock ticks through the final ten seconds, with double ticks for the last three. Each answer also has a visual cue, and the next card respects the device’s reduced-motion preference.
+Tap **Start round** to hear a short sound check. If an iPhone is silent, turn off Silent Mode and check the volume. A rising chime confirms a correct guess, and a buzzer marks a pass. The clock ticks through the final ten seconds, with double ticks for the last three. Each answer also has a visual cue, and the next card respects the device’s reduced-motion preference.
 
 The 15 decks contain 2,220 prompts. Movies, Animals, Food & Drink, Act It Out, and Everyday Things have 200 cards each. Six more decks have 150 cards each, and four have 80. Easy, Medium, and Hard labels estimate how much background knowledge a group will need. Cards are shuffled for every round, and the scorecard shows which guesses you got and which you passed.
 
@@ -14,7 +14,7 @@ The 15 decks contain 2,220 prompts. Movies, Animals, Food & Drink, Act It Out, a
 
 Open the game over HTTPS. Use **Install app**, or choose **Share → Add to Home Screen** in Safari on iPhone. Open the installed app once while online and wait for **Ready for offline play** at the bottom of the deck library. The service worker saves the game, fonts, artwork, and all decks together.
 
-When the app reconnects, it checks for a new release. It finishes downloading the release before switching, and waits for open games to return to the library. The selected round length is saved on the device.
+When the app reconnects, it checks for a new release. A notice shows when an update is downloading. Once the download is verified, **Update ready** appears until all open games return to the deck library. The library reopens automatically and shows **Game updated** when the new release is running. If a download is interrupted, the current game remains playable and the notice offers **Retry**. The selected round length is saved on the device.
 
 ## Local development
 

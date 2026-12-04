@@ -48,11 +48,8 @@ a,
 input {
   touch-action: manipulation;
 }
-button:focus-visible,
-a:focus-visible,
-input:focus-visible {
-  outline: 3px solid #6850b7;
-  outline-offset: 4px;
+:focus {
+  outline: none;
 }
 button:disabled {
   cursor: wait;
@@ -729,9 +726,6 @@ legend {
   border-color: #ddd9cf;
   box-shadow: 0 2px 5px #261f0f0c;
 }
-.segments input:focus-visible + span {
-  outline: 2px solid #7356af;
-}
 .sheet-inner .dark-btn,
 .sheet-inner .light-btn {
   width: 100%;
@@ -958,37 +952,6 @@ legend {
 .countdown {
   font: 800 clamp(58px, 15dvh, 116px) / 1 var(--display);
   font-variant-numeric: tabular-nums;
-}
-.game-controls {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-.score-action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid #33243527;
-  padding: 12px 24px;
-  background: #ffffffc7;
-  border-radius: 13px;
-  font-weight: 720;
-}
-.score-action[data-mark='correct'] {
-  background: #def4d8;
-}
-.score-action .icon {
-  width: 17px;
-  height: 17px;
-}
-.game-hint {
-  text-align: center;
-  font-size: 13px;
-  color: #565150;
-  margin-top: 9px;
 }
 .game-feedback[data-value] {
   position: absolute;
@@ -1363,12 +1326,6 @@ legend {
     width: 32px;
     height: 32px;
   }
-  .game-controls {
-    gap: 7px;
-  }
-  .score-action {
-    padding: 11px 16px;
-  }
   .summary {
     padding: 18px;
   }
@@ -1417,12 +1374,6 @@ legend {
   .word-panel {
     gap: 4px;
   }
-  .score-action {
-    padding: 8px 19px;
-  }
-  .game-hint {
-    margin-top: 4px;
-  }
   .summary {
     margin-block: 3px;
     padding: 12px 18px;
@@ -1461,9 +1412,6 @@ legend {
 }
 .confirm-title {
   padding-right: 29px;
-}
-h1[tabindex]:focus {
-  outline: none;
 }
 .get-ready,
 .summary {
@@ -1701,5 +1649,156 @@ h1[tabindex]:focus {
   }
   .sheet-art ~ .gesture-note {
     margin-top: 8px;
+  }
+}
+
+/* One notice follows the player between the library, a dialog and the round. */
+#update-notice {
+  --notice-accent: #5b417f;
+  --notice-tint: #ede5fa;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fffdfa;
+  color: var(--ink);
+  padding: 12px;
+  border: 1px solid #dcd7d0;
+  border-radius: 15px;
+}
+body > #update-notice {
+  position: fixed;
+  z-index: 5;
+  inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: min(430px, calc(100% - 24px));
+  margin-inline: auto;
+  box-shadow: 0 5px 22px #332b3d2a;
+}
+#update-notice[data-state='updated'] {
+  --notice-accent: #255c37;
+  --notice-tint: #dcefd9;
+}
+#update-notice[data-state='failed'] {
+  --notice-accent: #885223;
+  --notice-tint: #fcebd5;
+}
+.update-symbol {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 11px;
+  width: 36px;
+  height: 36px;
+  background: var(--notice-tint);
+  color: var(--notice-accent);
+}
+.update-symbol .icon {
+  width: 19px;
+  height: 19px;
+}
+[data-state='downloading'] .update-symbol .icon,
+[data-state='applying'] .update-symbol .icon {
+  display: none;
+}
+[data-state='downloading'] .update-symbol::before,
+[data-state='applying'] .update-symbol::before {
+  content: '';
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: update-spin 0.9s linear infinite;
+}
+@keyframes update-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.update-message {
+  flex: 1;
+  min-width: 0;
+}
+.update-title {
+  display: block;
+  font: 750 17px/1.15 var(--display);
+  letter-spacing: -0.035em;
+}
+.update-detail {
+  color: #635e64;
+  font-size: 13px;
+  line-height: 1.4;
+  margin-top: 3px;
+}
+.update-retry,
+.update-dismiss {
+  flex-shrink: 0;
+  min-height: 36px;
+  border-radius: 9px;
+}
+.update-retry {
+  padding: 5px 11px;
+  background: var(--ink);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+}
+.update-dismiss {
+  width: 36px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.update-dismiss .icon {
+  width: 16px;
+  height: 16px;
+}
+#sheet > #update-notice {
+  margin: 0 16px 16px;
+}
+.summary > #update-notice {
+  margin-top: 12px;
+}
+.game-bar > #update-notice {
+  margin-inline-start: auto;
+  padding: 4px 9px 4px 5px;
+  gap: 5px;
+  background: #fffaf6e8;
+  border-radius: 20px;
+}
+.game-bar > .game-tools {
+  order: 1;
+}
+.game-bar .update-symbol {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.game-bar .update-symbol .icon,
+.game-bar .update-symbol::before {
+  width: 13px;
+  height: 13px;
+}
+.game-bar .update-title {
+  font: 650 13px/1.3 var(--body);
+  letter-spacing: 0;
+}
+.game-bar .update-detail,
+.game-bar .update-retry,
+.game-bar .update-dismiss {
+  display: none;
+}
+@media (max-width: 600px) {
+  .game-bar:has(#update-notice:not([hidden])) {
+    flex-wrap: wrap;
+  }
+  .game-bar > #update-notice {
+    order: 2;
+    margin: 0;
+  }
+  .game-bar:has(#update-notice:not([hidden])) .game-deck {
+    flex: 1 1 50%;
   }
 }

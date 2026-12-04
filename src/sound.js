@@ -1,9 +1,10 @@
 // The short, falling sweeps distinguish a pass from the rising major arpeggio.
 const cues = {
-  start: [
-    { hz: 440, duration: 0.09 },
-    { hz: 660, at: 0.1, duration: 0.17 },
-  ],
+  ready: [{ hz: 523, to: 659, duration: 0.15, level: 0.18 }],
+  three: [{ hz: 330, duration: 0.16 }],
+  two: [{ hz: 415, duration: 0.16 }],
+  one: [{ hz: 523, duration: 0.16 }],
+  go: [{ hz: 784, to: 1175, duration: 0.25 }],
   correct: [
     { hz: 659, duration: 0.13 },
     { hz: 831, at: 0.075, duration: 0.15 },
@@ -26,21 +27,77 @@ const cues = {
 };
 
 let context;
+let finishing = false;
 const playing = new Map();
 
-export function unlockAudio() {
+const voiceNames = ['three', 'two', 'one', 'go'];
+const voices = new Map();
+let loadingVoices;
+
+function prepareVoices() {
+  if (loadingVoices) return loadingVoices;
+  const missing = voiceNames.filter((name) => !voices.has(name));
+  if (!missing.length) return Promise.resolve();
+  let decoder = context;
   try {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio) return;
-    if (!context || context.state === 'closed') {
-      context = new Audio();
-      context.onstatechange = () => {
-        if (context.state !== 'running') silenceCues();
-      };
-    }
+    const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+    if (Offline) decoder = new Offline(1, 1, 22050);
+  } catch {}
+  if (!decoder) return Promise.resolve();
+
+  loadingVoices = Promise.all(
+    missing.map(async (name) => {
+      try {
+        const url = new URL(`../public/audio/${name}.wav`, import.meta.url);
+        const response = await fetch(url);
+        if (response.ok) voices.set(name, await decoder.decodeAudioData(await response.arrayBuffer()));
+      } catch {
+        // A missing or undecodable recording uses its own synthesized pitch.
+      }
+    }),
+  ).finally(() => {
+    loadingVoices = undefined;
+  });
+  return loadingVoices;
+}
+
+prepareVoices();
+
+export function beginRoundAudio() {
+  releaseRoundAudio();
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  try {
+    context = new Audio();
+    context.onstatechange = () => {
+      if (context.state === 'running') return;
+      if (finishing) releaseRoundAudio();
+      else silenceCues();
+    };
+    // Both resuming and starting a source occur inside the original Start tap.
+    // A suspended context queues the blip and plays it once its clock starts.
     if (context.state !== 'running') context.resume().catch(() => {});
+    scheduleCue('ready');
+    // A very slow first connection must not hold the game at Start indefinitely.
+    let timeout;
+    return Promise.race([
+      prepareVoices(),
+      new Promise((resolve) => {
+        timeout = setTimeout(resolve, 800);
+      }),
+    ]).finally(() => clearTimeout(timeout));
   } catch {
-    // The game can still display each cue when the device denies audio.
+    releaseRoundAudio();
+  }
+}
+
+export function releaseRoundAudio() {
+  silenceCues();
+  finishing = false;
+  if (context) {
+    context.onstatechange = null;
+    if (context.state !== 'closed') context.close().catch(() => {});
+    context = undefined;
   }
 }
 
@@ -59,20 +116,54 @@ export function silenceCues() {
 }
 
 export function playCue(name) {
-  const notes = cues[name];
-  if (!context || !notes) return;
+  if (!context || !cues[name]) return;
   if (context.state !== 'running') {
-    unlockAudio();
+    if (name === 'finish') releaseRoundAudio();
+    else {
+      context.resume().catch(() => {});
+      // Schedule a current count even if the Start tap is still resuming audio.
+      // The next count, a pause, or a cancellation always stops the prior source.
+      if (voiceNames.includes(name)) scheduleCue(name);
+    }
     return;
   }
+  scheduleCue(name);
+}
 
+function scheduleCue(name) {
+  const notes = cues[name];
+  finishing = name === 'finish';
   // Clock pulses can sound alongside an answer. Each channel replaces its own
   // previous cue so rapid taps cannot stack dozens of notes.
-  const channel = name === 'tick' || name === 'urgent' ? 'clock' : 'game';
+  const channel = name === 'ready' ? 'tap' : name === 'tick' || name === 'urgent' ? 'clock' : 'game';
   stopChannel(channel);
   const sources = new Set();
   playing.set(channel, sources);
   const now = context.currentTime;
+  function track(source, nodes) {
+    sources.add(source);
+    source.onended = () => {
+      source.disconnect();
+      for (const node of nodes) node.disconnect();
+      sources.delete(source);
+      if (sources.size === 0 && playing.get(channel) === sources) {
+        playing.delete(channel);
+        if (name === 'finish') releaseRoundAudio();
+      }
+    };
+  }
+
+  const clip = voices.get(name);
+  if (clip) {
+    const source = context.createBufferSource();
+    source.buffer = clip;
+    const gain = context.createGain();
+    gain.gain.value = 0.8;
+    source.connect(gain).connect(context.destination);
+    track(source, [gain]);
+    source.start(now);
+    return;
+  }
   for (const { hz, to = hz, wave = 'triangle', at = 0, duration, level = 0.22 } of notes) {
     const start = now + at;
     const end = start + duration;
@@ -96,14 +187,7 @@ export function playCue(name) {
     } else {
       envelope.connect(context.destination);
     }
-    sources.add(source);
-    source.onended = () => {
-      source.disconnect();
-      envelope.disconnect();
-      filter?.disconnect();
-      sources.delete(source);
-      if (sources.size === 0 && playing.get(channel) === sources) playing.delete(channel);
-    };
+    track(source, filter ? [envelope, filter] : [envelope]);
     source.start(start);
     source.stop(end);
   }

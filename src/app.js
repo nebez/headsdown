@@ -1,6 +1,6 @@
 import { decks } from './decks.js';
 import { RoundSession, listenForTilts, requestMotion } from './round.js';
-import { playCue, silenceCues, unlockAudio } from './sound.js';
+import { beginRoundAudio, playCue, releaseRoundAudio, silenceCues } from './sound.js';
 import { initUpdates } from './updates.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -40,6 +40,7 @@ const libraryPage = $('#library-page');
 const deckGrid = $('#deck-grid');
 const landscape = matchMedia('(orientation: landscape)');
 const themeColor = $('meta[name="theme-color"]');
+const updateNotice = $('#update-notice');
 let deck = decks[0];
 let phase = 'library';
 let seconds = 60;
@@ -48,13 +49,63 @@ try {
   if ([30, 60, 90].includes(saved)) seconds = saved;
 } catch {}
 let session, stopTilts, countdownTimer, feedbackTimer, wakeLock;
-let countdownMs, countdownDeadline;
+const countdownWords = { 3: 'three', 2: 'two', 1: 'one' };
+let countdownMs, countdownDeadline, lastCountdownDigit;
 let requestInProgress = false;
 let applyUpdate = () => {};
 let standingBy = null;
 let lastLauncher = null;
-let roundMotion;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+const updateMessages = {
+  downloading: ['Downloading update…', 'You can keep playing while it downloads.', 'install'],
+  ready: ['Update ready', 'Applies automatically when all games return to the deck library.', 'cards'],
+  applying: ['Applying update…', 'The deck library will reopen automatically.', 'install'],
+  updated: ['Game updated', 'The latest version is ready to play offline.', 'check'],
+  failed: ['Update interrupted', 'You can keep playing the current version.', 'offline'],
+};
+
+function placeUpdateNotice() {
+  const parent = sheet.open ? sheet : roundPage.hidden ? document.body : $('.game-bar') || $('.summary');
+  if (parent && updateNotice.parentNode !== parent) parent.append(updateNotice);
+}
+
+function showUpdateNotice(state) {
+  const [title, detail, symbol] = updateMessages[state];
+  placeUpdateNotice();
+  updateNotice.dataset.state = state;
+  updateNotice.hidden = false;
+  updateNotice.querySelector('.update-symbol').innerHTML = icon(symbol);
+  updateNotice.querySelector('.update-title').textContent = title;
+  updateNotice.querySelector('.update-detail').textContent = detail;
+  updateNotice.querySelector('.update-retry').hidden = state !== 'failed';
+  updateNotice.querySelector('.update-dismiss').hidden = state !== 'failed' && state !== 'updated';
+  if (state === 'failed') syncUpdateConnection();
+}
+
+function syncUpdateConnection() {
+  if (updateNotice.dataset.state !== 'failed') return;
+  updateNotice.querySelector('.update-retry').disabled = !navigator.onLine;
+  updateNotice.querySelector('.update-detail').textContent = navigator.onLine
+    ? updateMessages.failed[1]
+    : 'Keep playing offline. The download will retry when you reconnect.';
+}
+window.addEventListener('online', syncUpdateConnection);
+window.addEventListener('offline', syncUpdateConnection);
+updateNotice.querySelector('.update-dismiss').onclick = () => {
+  updateNotice.hidden = true;
+};
+updateNotice.querySelector('.update-retry').onclick = async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = 'Retrying…';
+  try {
+    await applyUpdate.retry();
+  } finally {
+    button.textContent = 'Retry';
+    syncUpdateConnection();
+  }
+};
 
 function deckMeta(item, id) {
   return `<span class="deck-meta" id="${id}">
@@ -95,6 +146,7 @@ function showSheet(markup) {
     '<button type="button" class="sheet-close" aria-label="Close">' + icon('close') + '</button>' + markup;
   $('.sheet-close').onclick = () => sheet.close();
   if (!sheet.open) sheet.showModal();
+  placeUpdateNotice();
 }
 function setup(item, launcher) {
   deck = item;
@@ -123,7 +175,7 @@ function setup(item, launcher) {
         .join('') +
       '</div></fieldset><button class="dark-btn" id="start">' +
       icon('play') +
-      'Start round</button><p class="gesture-note">Tilt down for correct · Tilt up to pass</p>',
+      'Start round</button><p class="gesture-note"><span>Tilt down for correct · Tilt up to pass</span><span id="motion-issue" role="status" hidden></span></p>',
   );
   $('#sheet-title').textContent = deck.name;
   $('.sheet-desc').textContent = deck.description;
@@ -150,7 +202,7 @@ function help() {
         'Tilt down for correct',
         'Point the screen at the floor when you get it. Tilt up toward the ceiling to pass. Face the screen toward your friends again before the next tilt.',
       ) +
-      '</ol><p class="sheet-desc">You can also tap the controls or use the down and up arrow keys.</p><button class="dark-btn sheet-done">Got it</button>',
+      '</ol><p class="sheet-desc">On a computer, use the down arrow for correct and the up arrow to pass.</p><button class="dark-btn sheet-done">Got it</button>',
   );
   $('.sheet-done').onclick = () => sheet.close();
 }
@@ -217,6 +269,8 @@ sheet.addEventListener('click', (event) => {
   if (event.target === sheet) sheet.close();
 });
 sheet.addEventListener('close', () => {
+  if (requestInProgress && !sheet.open) releaseRoundAudio();
+  placeUpdateNotice();
   if (phase === 'library') applyUpdate();
 });
 
@@ -259,11 +313,13 @@ function cleanRound() {
 }
 function library() {
   cleanRound();
+  releaseRoundAudio();
   phase = 'library';
   setGameTheme(null);
   roundPage.hidden = true;
   roundPage.replaceChildren();
   libraryPage.hidden = false;
+  placeUpdateNotice();
   if (lastLauncher?.isConnected) lastLauncher.focus({ preventScroll: true });
   applyUpdate();
 }
@@ -305,18 +361,32 @@ async function startGame(event) {
   try {
     localStorage.setItem('headsdown:seconds', seconds);
   } catch {}
-  unlockAudio();
-  const permission = await requestMotion();
+  cleanRound();
+  const [, permission] = await Promise.all([beginRoundAudio(), requestMotion()]);
   requestInProgress = false;
-  if (!sheet.open || !start.isConnected) return;
-  roundMotion = permission;
+  if (!sheet.open || !start.isConnected) {
+    releaseRoundAudio();
+    return;
+  }
+  if (permission !== 'granted' && matchMedia('(pointer: coarse)').matches) {
+    releaseRoundAudio();
+    const issue = $('#motion-issue');
+    issue.previousElementSibling.hidden = true;
+    issue.hidden = false;
+    issue.textContent =
+      permission === 'denied'
+        ? 'Allow motion access in your browser, then tap Start round again.'
+        : 'This browser cannot read device motion. Open Heads Down in a browser with motion support.';
+    start.disabled = false;
+    return;
+  }
   phase = 'countdown';
   sheet.close();
-  cleanRound();
   libraryPage.hidden = true;
   roundPage.hidden = false;
   setGameTheme(deck.id);
   countdownMs = 3000;
+  lastCountdownDigit = null;
   roundPage.innerHTML = `<div class="game-shell">
     ${gameBar()}
     <section class="turn-screen" hidden>
@@ -336,6 +406,8 @@ async function startGame(event) {
       </section>
     </div>
   </div>`;
+  if (updateNotice.dataset.state === 'updated') updateNotice.hidden = true;
+  placeUpdateNotice();
   $('.quit').onclick = confirmEnd;
   keepAwake();
   syncOrientation();
@@ -350,7 +422,11 @@ function advanceCountdown() {
     return;
   }
   const digit = Math.ceil(msLeft / 1000);
-  $('.countdown').textContent = digit;
+  if (digit !== lastCountdownDigit) {
+    lastCountdownDigit = digit;
+    $('.countdown').textContent = digit;
+    playCue(countdownWords[digit]);
+  }
   countdownTimer = setTimeout(advanceCountdown, msLeft - (digit - 1) * 1000);
 }
 
@@ -371,15 +447,16 @@ function syncOrientation() {
       countdownMs = Math.max(0, countdownDeadline - Date.now());
       countdownDeadline = null;
       clearTimeout(countdownTimer);
+      silenceCues();
     }
     if (session) {
       session.pause();
       if (phase === 'results') return;
+      silenceCues();
     }
     stopTilts?.();
     stopTilts = null;
     clearFeedback();
-    silenceCues();
   }
 
   const turnScreen = $('.turn-screen');
@@ -434,18 +511,7 @@ function beginRound() {
     <div class="word-panel">
       <div class="game-feedback" role="status"></div>
       <h1 class="word" id="word" aria-live="polite" tabindex="-1"></h1>
-    </div>
-    <div><div class="game-controls">
-      <button class="score-action" data-mark="pass" aria-label="Pass">${icon('up')}Pass</button>
-      <button class="score-action" data-mark="correct" aria-label="Correct">${icon('down')}Correct</button>
-    </div><p class="game-hint"></p></div>`;
-  $('.game-hint').textContent =
-    roundMotion === 'denied' || roundMotion === 'unavailable'
-      ? 'Motion unavailable. Tap a button or use the arrow keys.'
-      : 'Tilt up to pass · Tilt down for correct';
-  roundPage.querySelectorAll('[data-mark]').forEach((button) => {
-    button.onclick = () => markCard(button.dataset.mark);
-  });
+    </div>`;
   session = new RoundSession({
     words: deck.words,
     seconds,
@@ -461,7 +527,7 @@ function beginRound() {
     onResult: showFeedback,
     onEnd: results,
   });
-  playCue('start');
+  playCue('go');
   session.start();
   $('#word').focus({ preventScroll: true });
 }
@@ -505,6 +571,7 @@ function results(records) {
     $('.results-list').append(li);
   }
   $('#return-home').onclick = library;
+  placeUpdateNotice();
   $('#replay').onclick = () => setup(deck);
   $('.summary h1').focus({ preventScroll: true });
 }
@@ -518,6 +585,7 @@ window.addEventListener('keydown', (event) => {
 renderLibrary();
 applyUpdate = initUpdates({
   canReload: () => phase === 'library' && !sheet.open && !requestInProgress,
+  onStatus: showUpdateNotice,
   onReady() {
     $('#offline-status').innerHTML = icon('offline') + 'Ready for offline play';
   },

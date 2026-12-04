@@ -78,6 +78,17 @@
     </div>
     <main id="round-page" hidden></main>
     <dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-inner" id="sheet-inner"></div></dialog>
+    <aside id="update-notice" aria-label="Game update" hidden>
+      <span class="update-symbol" aria-hidden="true"></span>
+      <div class="update-message" role="status" aria-live="polite" aria-atomic="true">
+        <strong class="update-title"></strong>
+        <p class="update-detail"></p>
+      </div>
+      <button type="button" class="update-retry" aria-label="Retry update" hidden>Retry</button>
+      <button type="button" class="update-dismiss" aria-label="Dismiss update notice" hidden>
+        <i data-icon="close"></i>
+      </button>
+    </aside>
     <noscript><p>Enable JavaScript to choose a deck and play Heads Down.</p></noscript>
   </body>
 </html>

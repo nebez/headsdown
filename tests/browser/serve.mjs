@@ -11,10 +11,11 @@ const types = {
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.wav': 'audio/wav',
   '.woff2': 'font/woff2',
 };
 
-export async function serveBuild(directory, port = 0) {
+export async function serveBuild(directory, port = 0, beforeRead) {
   const root = resolve(directory);
   const server = createServer(async (req, res) => {
     try {
@@ -25,6 +26,7 @@ export async function serveBuild(directory, port = 0) {
         res.writeHead(404).end();
         return;
       }
+      await beforeRead?.(asset);
       const contents = await readFile(file);
       res.writeHead(200, {
         'Content-Type': types[extname(file)] || 'application/octet-stream',

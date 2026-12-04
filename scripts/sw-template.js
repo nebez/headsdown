@@ -5,6 +5,7 @@ const prefix = `headsdown:${scope}:`;
 const cacheName = prefix + version;
 const entry = new URL('index.html', scope).href;
 const assetURLs = new Set(assets.map(([path]) => new URL(path, scope).href));
+const receipt = new URL('.headsdown-updated', scope).href;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -14,6 +15,8 @@ self.addEventListener('install', (event) => {
       await cache.addAll(
         assets.map(([path, integrity]) => new Request(new URL(path, scope), { cache: 'reload', integrity })),
       );
+      // Survives a closed app and upgrades from clients that predate update notices.
+      if (self.registration.active) await cache.put(receipt, new Response(version));
     })(),
   );
 });
@@ -61,6 +64,17 @@ function canSwitch(client) {
 
 let activationCheck;
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'headsdown:loaded' && event.data.version === version) {
+    event.waitUntil(
+      (async () => {
+        const cache = await caches.open(cacheName);
+        if (await cache.delete(receipt)) {
+          event.source?.postMessage({ type: 'headsdown:updated', version });
+        }
+      })(),
+    );
+    return;
+  }
   if (event.data?.type !== 'headsdown:apply-update') return;
   activationCheck ??= (async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

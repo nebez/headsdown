@@ -29,3 +29,7 @@ MIT License
 ## Fonts
 
 Bricolage Grotesque and DM Sans are bundled from Fontsource under the SIL Open Font License 1.1. The original copyright notices and license texts accompany the font files. [Bricolage Grotesque license](public/fonts/bricolage-grotesque-LICENSE.txt) · [DM Sans license](public/fonts/dm-sans-LICENSE.txt)
+
+## Countdown voice
+
+The four English countdown recordings in `public/audio/` come from Kenney’s Voiceover Pack. The original recordings are dedicated to the public domain under CC0 1.0. The bundled copies are trimmed, normalized mono WAV files. [Voiceover Pack](https://kenney.nl/assets/voiceover-pack) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
