@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#faf9f6" />
+    <meta
+      name="description"
+      content="Pick a deck, put your phone to your forehead, and let your friends do the talking. Fifteen decks to play online or offline."
+    />
+    <meta name="apple-mobile-web-app-title" content="Heads Down" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Heads Down · Party Game</title>
+    <link rel="icon" type="image/svg+xml" href="./public/icons/mark.svg" />
+    <link rel="apple-touch-icon" href="./public/icons/apple-touch.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script type="module" src="./src/app.js"></script>
+  </head>
+  <body>
+    <div id="library-page">
+      <header class="site-header">
+        <div class="header-inner shell">
+          <a class="brand" href="./" aria-label="Heads Down home"
+            ><img src="./public/icons/mark.svg" alt="" /><span>Heads Down</span></a
+          >
+          <nav aria-label="Game tools">
+            <button class="nav-button" id="help" aria-label="How to play">
+              <i data-icon="help"></i><span>How to play</span>
+            </button>
+            <button class="nav-button install-button" id="install">
+              <i data-icon="install"></i><span>Install app</span>
+            </button>
+          </nav>
+        </div>
+      </header>
+      <main class="shell home-main">
+        <section class="spotlight" aria-labelledby="spotlight-title">
+          <div class="spotlight-copy">
+            <span class="feature-label"><i data-icon="sparkle"></i> Featured deck</span>
+            <h1 id="spotlight-title">At the <span>Movies</span></h1>
+            <p>From cult classics to box-office hits. <br />Can your crew guess the movie?</p>
+            <button class="play-feature" id="featured"><i data-icon="play"></i>Play this deck</button>
+          </div>
+          <div class="spotlight-art" aria-hidden="true">
+            <div class="spotlight-halo"></div>
+            <div class="hero-orbit orbit-a"></div>
+            <div class="hero-orbit orbit-b"></div>
+            <div class="paper-ticket ticket-back">
+              <div class="ticket-inner"><span>ADMIT ONE</span><b>★</b></div>
+            </div>
+            <div class="hero-star star-one">✦</div>
+            <div class="hero-star star-two">✦</div>
+            <div class="hero-star star-three">✧</div>
+            <img class="hero-clapper" src="./public/art/movies.png" alt="" />
+            <img class="hero-popcorn" src="./public/art/popcorn.png" alt="" />
+            <svg class="hero-rays" viewBox="0 0 56 39" fill="none">
+              <path
+                d="M5 34l12-13m13 7 2-20m10 21 8-9"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+            </svg>
+          </div>
+        </section>
+        <section aria-labelledby="library-title" class="library-section">
+          <div class="library-tools">
+            <div class="library-heading">
+              <h2 id="library-title">Deck library</h2>
+              <span class="count-badge" id="deck-count" aria-label="15 decks">15</span>
+            </div>
+            <label class="search"
+              ><i data-icon="search"></i
+              ><input
+                id="deck-search"
+                type="search"
+                aria-label="Find a deck"
+                placeholder="Search decks"
+                autocomplete="off"
+            /></label>
+          </div>
+          <div class="deck-grid" id="deck-grid"></div>
+          <div class="empty-state" id="empty-state" hidden>
+            <i data-icon="search"></i>
+            <h3>No decks found</h3>
+            <p>Try a different category name.</p>
+            <button class="light-btn" id="clear-search">Clear search</button>
+          </div>
+        </section>
+        <footer>
+          <span><i data-icon="cards"></i>Heads Down</span><span id="offline-status" role="status"></span>
+        </footer>
+      </main>
+    </div>
+    <main id="round-page" hidden></main>
+    <dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-inner" id="sheet-inner"></div></dialog>
+    <noscript><p>Enable JavaScript to choose a deck and play Heads Down.</p></noscript>
+  </body>
+</html>

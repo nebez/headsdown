@@ -1,0 +1,39 @@
+# Heads Down
+
+[Play Heads Down](https://nebez.github.io/headsdown/)
+
+Pick one of 15 decks, choose a 30-, 60-, or 90-second round, and hold your phone sideways against your forehead. Your friends describe the card while you guess. Tilt the screen toward the floor for a correct answer or toward the ceiling to pass. Bring it back upright between cards. The buttons and the down/up arrow keys also work.
+
+Each deck has 80 prompts. Cards are shuffled for every round, and the scorecard shows which guesses you got and which you passed.
+
+## Install and play offline
+
+Open the game over HTTPS. Use **Install app**, or choose **Share → Add to Home Screen** in Safari on iPhone. Open the installed app once while online and wait for **Ready for offline play** at the bottom of the deck library. The service worker saves the game, fonts, artwork, and all 1,200 prompts together.
+
+When the app reconnects, it checks for a new release. It finishes downloading the release before switching, and waits for open games to return to the library. The selected round length is saved on the device.
+
+## Local development
+
+Use the Node version in `mise.toml` and install the test dependencies locally.
+
+```sh
+mise install
+mise exec -- npm ci
+mise exec -- npm run build
+mise exec -- node tests/browser/serve.mjs
+```
+
+Open [the local game](http://127.0.0.1:4183/headsdown/). Rebuild after source changes. GitHub Actions builds and publishes the contents of `dist/` to GitHub Pages on pushes to `main`.
+
+## Tests
+
+```sh
+mise exec -- npm test
+mise exec -- npx playwright install chromium
+mise exec -- npm run build
+mise exec -- npm run test:browser
+```
+
+The browser suite starts its own server on port 4183. Stop a manual preview on that port first. To run against an existing Chrome installation, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable.
+
+The game runs entirely in the browser. The static build includes all game assets. Category illustrations and fonts are credited in [third-party notices](THIRD-PARTY-NOTICES.md).
