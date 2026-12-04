@@ -10,7 +10,6 @@ const paths = {
     '<path d="M12 15V3m-4 4 4-4 4 4M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/>',
   sparkle: '<path d="m12 2 2.8 6.7 7.2.6-5.5 4.8 1.7 7.1-6.2-3.8-6.2 3.8 1.7-7.1L2 9.3l7.2-.6z"/>',
   play: '<path fill="currentColor" stroke="none" d="M6 4.5c0-1.3 1.4-2 2.5-1.3l12 7.5c1 .6 1 2 0 2.6l-12 7.5c-1.1.7-2.5 0-2.5-1.3z"/>',
-  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   cards:
     '<rect x="8" y="6" width="12" height="15" rx="2.5"/><path d="M5.5 17.5 3.7 5.9a2 2 0 0 1 1.7-2.4l9.5-1.3"/>',
   chevron: '<path d="m9 5 7 7-7 7"/>',
@@ -37,7 +36,6 @@ const art = (deck) => './public/art/' + deck.id + '.png';
 const sheet = $('#sheet');
 const roundPage = $('#round-page');
 const libraryPage = $('#library-page');
-const search = $('#deck-search');
 const deckGrid = $('#deck-grid');
 let deck = decks[0];
 let phase = 'library';
@@ -54,24 +52,30 @@ let lastLauncher = null;
 let roundMotion;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
+function deckMeta(item, id) {
+  return `<span class="deck-meta" id="${id}">
+    <span class="difficulty" data-level="${item.difficulty}">${item.difficulty}</span>
+    <span class="card-meta">${icon('cards')}${item.words.length} cards</span>
+  </span>`;
+}
+
 function renderLibrary() {
-  const query = search.value.trim().toLocaleLowerCase();
-  const matches = decks.filter((item) => item.name.toLocaleLowerCase().includes(query));
   deckGrid.replaceChildren(
-    ...matches.map((item) => {
+    ...decks.map((item) => {
       const button = document.createElement('button');
       button.className = 'deck';
       button.type = 'button';
       button.dataset.deck = item.id;
       button.setAttribute('aria-label', 'Play ' + item.name);
+      const metaId = 'deck-meta-' + item.id;
+      button.setAttribute('aria-describedby', metaId);
       button.innerHTML =
         '<span class="deck-art"><img alt="" src="' +
         art(item) +
         '"></span>' +
-        '<span class="deck-body"><span><span class="deck-name"></span><span class="card-meta">' +
-        icon('cards') +
-        item.words.length +
-        ' cards</span></span><span class="card-forward">' +
+        '<span class="deck-body"><span><span class="deck-name"></span>' +
+        deckMeta(item, metaId) +
+        '</span><span class="card-forward">' +
         icon('chevron') +
         '</span></span>';
       button.querySelector('.deck-name').textContent = item.name;
@@ -79,9 +83,8 @@ function renderLibrary() {
       return button;
     }),
   );
-  $('#deck-count').textContent = matches.length;
-  $('#deck-count').setAttribute('aria-label', matches.length + ' decks');
-  $('#empty-state').hidden = !!matches.length;
+  $('#deck-count').textContent = decks.length;
+  $('#deck-count').setAttribute('aria-label', decks.length + ' decks');
 }
 function showSheet(markup) {
   $('#sheet-inner').innerHTML =
@@ -98,7 +101,9 @@ function setup(item, launcher) {
       '"><img alt="" src="' +
       art(deck) +
       '"></div>' +
-      '<h2 class="sheet-title" id="sheet-title"></h2><p class="sheet-desc"></p>' +
+      '<h2 class="sheet-title" id="sheet-title"></h2>' +
+      deckMeta(deck, 'setup-meta') +
+      '<p class="sheet-desc"></p>' +
       '<fieldset><legend>Round length</legend><div class="segments">' +
       [30, 60, 90]
         .map(
@@ -204,12 +209,6 @@ $('#install').onclick = async () => {
 };
 $('#help').onclick = help;
 $('#featured').onclick = (event) => setup(decks[0], event.currentTarget);
-search.addEventListener('input', renderLibrary);
-$('#clear-search').onclick = () => {
-  search.value = '';
-  renderLibrary();
-  search.focus();
-};
 sheet.addEventListener('click', (event) => {
   if (event.target === sheet) sheet.close();
 });

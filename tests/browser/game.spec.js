@@ -24,23 +24,26 @@ async function readyOffline(page) {
   });
 }
 
-test('library exposes all fifteen decks, help, installation and search', async ({ page }) => {
+test('library shows all decks with their difficulty and size, help and installation', async ({ page }) => {
   const failures = [];
   page.on('pageerror', error => failures.push(error.message));
   await page.goto('./');
   for (const deck of decks) {
-    await expect(page.getByRole('button', { name: `Play ${deck.name}`, exact: true })).toHaveCount(1);
+    const button = page.getByRole('button', { name: `Play ${deck.name}`, exact: true });
+    await expect(button).toHaveAccessibleDescription(`${deck.difficulty} ${deck.words.length} cards`);
   }
+  await page.getByRole('button', { name: 'Play this deck' }).click();
+  const setup = page.getByRole('dialog');
+  await expect(setup.getByText('Medium', { exact: true })).toBeVisible();
+  await expect(setup.getByText('200 cards', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   for (const name of ['How to play', 'Install app']) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).not.toBeVisible();
   }
-  await page.getByRole('searchbox', { name: 'Find a deck' }).fill('xyzzy');
-  await expect(page.getByRole('heading', { name: 'No decks found' })).toBeVisible();
-  await page.getByRole('button', { name: 'Clear search' }).click();
-  await expect(page.getByRole('button', { name: 'Play Food & Drink' })).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
   expect(failures).toEqual([]);
 });
 
@@ -146,7 +149,6 @@ test('installable game survives a full Chrome restart offline with every deck av
     await offline.clock.install();
     const response = await offline.goto(launch.href);
     expect(response.fromServiceWorker()).toBe(true);
-    await offline.getByRole('searchbox', { name: 'Find a deck' }).fill('Myth');
     await offline.getByRole('button', { name: 'Play Myth & Magic' }).click();
     await startRound(offline, 30);
     const fantasyWords = decks.find(deck => deck.id === 'fantasy').words;

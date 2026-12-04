@@ -4,11 +4,11 @@
 
 Pick one of 15 decks, choose a 30-, 60-, or 90-second round, and hold your phone sideways against your forehead. Your friends describe the card while you guess. Tilt the screen toward the floor for a correct answer or toward the ceiling to pass. Bring it back upright between cards. The buttons and the down/up arrow keys also work.
 
-Each deck has 80 prompts. Cards are shuffled for every round, and the scorecard shows which guesses you got and which you passed.
+The 15 decks contain 2,220 prompts. Movies, Animals, Food & Drink, Act It Out, and Everyday Things have 200 cards each. Six more decks have 150 cards each, and four have 80. Easy, Medium, and Hard labels estimate how much background knowledge a group will need. Cards are shuffled for every round, and the scorecard shows which guesses you got and which you passed.
 
 ## Install and play offline
 
-Open the game over HTTPS. Use **Install app**, or choose **Share → Add to Home Screen** in Safari on iPhone. Open the installed app once while online and wait for **Ready for offline play** at the bottom of the deck library. The service worker saves the game, fonts, artwork, and all 1,200 prompts together.
+Open the game over HTTPS. Use **Install app**, or choose **Share → Add to Home Screen** in Safari on iPhone. Open the installed app once while online and wait for **Ready for offline play** at the bottom of the deck library. The service worker saves the game, fonts, artwork, and all decks together.
 
 When the app reconnects, it checks for a new release. It finishes downloading the release before switching, and waits for open games to return to the library. The selected round length is saved on the device.
 
@@ -23,7 +23,7 @@ mise exec -- npm run build
 mise exec -- node tests/browser/serve.mjs
 ```
 
-Open [the local game](http://127.0.0.1:4183/headsdown/). Rebuild after source changes. GitHub Actions builds and publishes the contents of `dist/` to GitHub Pages on pushes to `main`.
+Open [the local game](http://127.0.0.1:4183/headsdown/). The browser runs the JavaScript modules directly alongside plain HTML and CSS. Rebuild after source changes. On a push to `main`, GitHub Actions runs the unit tests and the Node.js build script. The script copies the static files to `dist/` and generates the service worker with a SHA-256 digest for each file. GitHub Pages serves that directory over HTTPS.
 
 ## Tests
 
