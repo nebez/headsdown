@@ -5,8 +5,10 @@ import { decks } from '../src/decks.js';
 test('decks have difficulty ratings and distinct prompts within the supported size range', () => {
   const largest = new Set(['movies', 'animals', 'food', 'actions', 'objects']);
   const expanded = new Set(['music', 'tv', 'sports', 'places', 'cartoons', 'jobs']);
-  assert.equal(decks.length, 15);
-  assert.equal(new Set(decks.map(deck => deck.id)).size, 15);
+  const ids = new Set(decks.map(deck => deck.id));
+  assert.equal(decks.length % 2, 0, 'the two-column phone grid ends with a full row');
+  assert.equal(ids.size, decks.length);
+  for (const id of ['harry-potter', 'star-wars', 'places', 'songs']) assert.ok(ids.has(id), id);
   for (const deck of decks) {
     const words = deck.words.map(word => word.trim().toLocaleLowerCase());
     const minimum = largest.has(deck.id) ? 200 : expanded.has(deck.id) ? 150 : 80;

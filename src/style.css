@@ -620,6 +620,15 @@ footer span:first-child {
 [data-deck='fantasy'] {
   --art-bg: #d0e7d7;
 }
+[data-deck='harry-potter'] {
+  --art-bg: #efd6ad;
+}
+[data-deck='star-wars'] {
+  --art-bg: #cbd4f0;
+}
+[data-deck='songs'] {
+  --art-bg: #f5d4dc;
+}
 dialog {
   color: var(--ink);
   background: var(--paper);

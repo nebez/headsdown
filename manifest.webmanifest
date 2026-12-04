@@ -1,7 +1,7 @@
 {
   "name": "Heads Down – Party Game",
   "short_name": "Heads Down",
-  "description": "A tilt-to-play party guessing game with 15 offline decks.",
+  "description": "A tilt-to-play party guessing game with 18 offline decks.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

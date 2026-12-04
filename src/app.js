@@ -264,7 +264,7 @@ function installationHelp() {
         );
   showSheet(
     '<img class="help-mark" src="./public/icons/mark.svg" alt=""><h2 class="sheet-title" id="sheet-title">Install Heads Down</h2>' +
-      '<p class="sheet-desc">Keep all 15 decks on hand for offline play.</p><ol class="help-steps">' +
+      `<p class="sheet-desc">Keep all ${decks.length} decks on hand for offline play.</p><ol class="help-steps">` +
       instructions +
       '</ol><button class="dark-btn sheet-done">Got it</button>',
   );

@@ -1,24 +1,56 @@
-# Heads Down
+<div align="center">
+  <img src="public/icons/mark.svg" width="72" height="72" alt="">
+  <h1>Heads Down</h1>
+  <p>A party game you play with your phone on your forehead. Your friends see the card and give you clues.</p>
+  <p><strong>18 decks</strong> &nbsp;·&nbsp; <strong>2,580 cards</strong> &nbsp;·&nbsp; <strong>30–90s rounds</strong></p>
+  <p><a href="https://nebez.github.io/headsdown/"><strong>Play Heads Down ↗</strong></a> &nbsp;·&nbsp; <a href="#install-and-play-offline">Install on your phone</a></p>
+  <a href="https://nebez.github.io/headsdown/"><img src="docs/gameplay.gif" width="720" alt="A landscape phone tilts down to score Jurassic Park, then up to pass Titanic before showing the scorecard."></a>
+</div>
 
-[Play Heads Down](https://nebez.github.io/headsdown/)
+## Play a round
 
-Pick one of 15 decks, choose a 30-, 60-, or 90-second round, and hold your phone sideways against your forehead. Your friends describe the card while you guess. Tilt the screen toward the floor for a correct answer or toward the ceiling to pass. Between cards, bring the screen back to face your friends while keeping the phone sideways. On a computer, use the down arrow for correct and the up arrow to pass.
+1. **Pick a deck and a timer.** Choose 30, 60 or 90 seconds. Tap **Start round** and hold the phone sideways against your forehead, screen facing your friends. The first card appears on “go.”
+2. **Guess out loud.** Your friends describe the card without saying the answer.
+3. **Tilt down for correct or up to pass.** A chime confirms a correct guess and a buzzer marks a pass. Face the screen toward your friends again to get ready for the next tilt.
 
-Hold the phone in landscape to hear “Three, two, one, go!” Each number plays as it appears, and the first card appears on “go.” The recordings are included for offline play. Rotating the screen to portrait pauses the countdown or the current round. Turn sideways again to continue. If the screen stays in portrait, check your phone’s rotation lock.
+Turn the phone upright to pause. The clock ticks through the final ten seconds, then the scorecard shows what you got and what you passed. On a computer, use **↓** for correct and **↑** to pass.
 
-Tap **Start round** to hear a short sound check. If an iPhone is silent, turn off Silent Mode and check the volume. A rising chime confirms a correct guess, and a buzzer marks a pass. The clock ticks through the final ten seconds, with double ticks for the last three. Each answer also has a visual cue, and the next card respects the device’s reduced-motion preference.
+## Pick a deck
 
-The 15 decks contain 2,220 prompts. Movies, Animals, Food & Drink, Act It Out, and Everyday Things have 200 cards each. Six more decks have 150 cards each, and four have 80. Easy, Medium, and Hard labels estimate how much background knowledge a group will need. Cards are shuffled for every round, and the scorecard shows which guesses you got and which you passed.
+| <img src="public/art/harry-potter.png" width="64" alt=""><br>Harry Potter | <img src="public/art/star-wars.png" width="64" alt=""><br>Star Wars | <img src="public/art/songs.png" width="64" alt=""><br>Sing It! |
+| :---: | :---: | :---: |
+| Hedwig · The Sorting Hat · Quidditch | Yoda · The Millennium Falcon · Tatooine | Dancing Queen · Mr. Brightside · Let It Go |
+| Medium · 120 cards | Medium · 120 cards | Easy · 120 cards |
+
+<details>
+<summary><strong>Browse all 18 decks by difficulty</strong></summary>
+
+| Difficulty | Decks |
+| --- | --- |
+| Easy | Animal Kingdom, Food & Drink, Sports, Act It Out, Everyday Things, On the Job, Sing It! |
+| Medium | At the Movies, Music Icons, TV Favorites, Around the World, Cartoons, Harry Potter, Star Wars |
+| Hard | Famous Faces, Video Games, Bookshelf, Myth & Magic |
+
+Every round shuffles the deck. **Around the World** has 150 geography cards, from the Eiffel Tower to the Great Barrier Reef.
+
+</details>
 
 ## Install and play offline
 
-Open the game over HTTPS. Use **Install app**, or choose **Share → Add to Home Screen** in Safari on iPhone. Open the installed app once while online and wait for **Ready for offline play** at the bottom of the deck library. The service worker saves the game, fonts, artwork, and all decks together.
+Open the game on your phone and tap **Install app**. In Safari on iPhone, use **Share → Add to Home Screen**. Launch it once while online and look for **Ready for offline play** in the deck library. All decks, artwork and sounds are then available offline.
 
-When the app reconnects, it checks for a new release. A notice shows when an update is downloading. Once the download is verified, **Update ready** appears until all open games return to the deck library. The library reopens automatically and shows **Game updated** when the new release is running. If a download is interrupted, the current game remains playable and the notice offers **Retry**. The selected round length is saved on the device.
+When a new release downloads, **Update ready** appears. Finish your round and return to the library. Once all open games are back there, the app switches versions and shows **Game updated**. An interrupted download offers **Retry**, and your current version stays playable.
 
-## Local development
+<details>
+<summary><strong>Phone sideways but the countdown hasn’t started?</strong></summary>
 
-Use the Node version in `mise.toml` and install the test dependencies locally.
+Check your phone’s rotation lock. The countdown starts in landscape, and returning to portrait pauses the clock. For sound on iPhone, turn off Silent Mode and check the media volume. The Start button plays a short sound check.
+
+</details>
+
+## Run it locally
+
+Heads Down runs entirely in the browser using HTML, CSS and JavaScript modules. Node.js builds the static site and generates a service worker that verifies each offline file. A push to `main` runs the unit tests, builds `dist/` and publishes it to GitHub Pages.
 
 ```sh
 mise install
@@ -27,9 +59,10 @@ mise exec -- npm run build
 mise exec -- node tests/browser/serve.mjs
 ```
 
-Open [the local game](http://127.0.0.1:4183/headsdown/). The browser runs the JavaScript modules directly alongside plain HTML and CSS. Rebuild after source changes. On a push to `main`, GitHub Actions runs the unit tests and the Node.js build script. The script copies the static files to `dist/` and generates the service worker with a SHA-256 digest for each file. GitHub Pages serves that directory over HTTPS.
+Rebuild after editing the source, then reload the [local game](http://127.0.0.1:4183/headsdown/).
 
-## Tests
+<details>
+<summary><strong>Run the tests</strong></summary>
 
 ```sh
 mise exec -- npm test
@@ -38,6 +71,8 @@ mise exec -- npm run build
 mise exec -- npm run test:browser
 ```
 
-The browser suite starts its own server on port 4183. Stop a manual preview on that port first. To run against an existing Chrome installation, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable.
+Playwright starts its own server on port 4183, so stop the local preview first. To use an existing Chrome installation, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable.
 
-The game runs entirely in the browser. The static build includes all game assets. Category illustrations and fonts are credited in [third-party notices](THIRD-PARTY-NOTICES.md).
+</details>
+
+Artwork, typefaces and countdown voice credits are in the [third-party notices](THIRD-PARTY-NOTICES.md).
