@@ -39,7 +39,7 @@ Every round shuffles the deck. **Around the World** has 150 geography cards, fro
 
 Open the game on your phone and tap **Install app**. In Safari on iPhone, use **Share → Add to Home Screen**. Launch it once while online and look for **Ready for offline play** in the deck library. All decks, artwork and sounds are then available offline.
 
-When a new release downloads, **Update ready** appears. Finish your round and return to the library. Once all open games are back there, the app switches versions and shows **Game updated**. An interrupted download offers **Retry**, and your current version stays playable.
+While online, the app checks for releases when it opens, when you return to it, and every minute it stays on screen. When **Update ready** appears, finish your round and return to the library. Once all open games are back there, the app switches versions and shows **Game updated**. An interrupted download offers **Retry**, and your current version stays playable.
 
 <details>
 <summary><strong>Phone sideways but the countdown hasn’t started?</strong></summary>

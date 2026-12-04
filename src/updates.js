@@ -94,6 +94,12 @@ export function initUpdates({ canReload, onReady, onStatus = () => {} }) {
     if (event.data?.type === 'headsdown:can-update') {
       event.ports[0]?.postMessage(Boolean(canReload()));
     } else if (
+      event.data?.type === 'headsdown:stale' &&
+      version && event.data.version !== version && event.source === workers.controller
+    ) {
+      pendingReload = true;
+      applyWhenSafe();
+    } else if (
       event.data?.type === 'headsdown:updated' &&
       event.data.version === version &&
       event.source === workers.controller &&
@@ -123,13 +129,14 @@ export function initUpdates({ canReload, onReady, onStatus = () => {} }) {
   }
 
   async function check() {
-    if (registration) {
-      await registration.update();
-    } else {
+    if (!registration) {
       registration = await workers.register(workerURL, { updateViaCache: 'none' });
       registration.addEventListener('updatefound', watchInstall);
       watchInstall();
       workers.ready.then(notifyReady);
+    }
+    if (registration.active && !registration.installing && !registration.waiting && navigator.onLine) {
+      await registration.update();
     }
   }
   function checkForRelease() {
@@ -143,11 +150,19 @@ export function initUpdates({ canReload, onReady, onStatus = () => {} }) {
       });
     return checking;
   }
-  window.addEventListener('online', checkForRelease);
-  window.addEventListener('focus', checkForRelease);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkForRelease();
-  });
+  function checkVisibleApp() {
+    if (document.visibilityState !== 'visible') return;
+    // A restored Home Screen window may still display the previous worker's library.
+    acknowledgeLoadedRelease();
+    applyWhenSafe();
+    if (navigator.onLine) checkForRelease();
+  }
+  window.addEventListener('online', checkVisibleApp);
+  window.addEventListener('focus', checkVisibleApp);
+  window.addEventListener('pageshow', checkVisibleApp);
+  document.addEventListener('visibilitychange', checkVisibleApp);
+  // The library can stay in the foreground for an entire party without a navigation.
+  window.setInterval(checkVisibleApp, 60_000);
   checkForRelease();
   return Object.assign(applyWhenSafe, { retry: checkForRelease });
 }

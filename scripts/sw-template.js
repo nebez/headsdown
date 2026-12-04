@@ -64,7 +64,11 @@ function canSwitch(client) {
 
 let activationCheck;
 self.addEventListener('message', (event) => {
-  if (event.data?.type === 'headsdown:loaded' && event.data.version === version) {
+  if (event.data?.type === 'headsdown:loaded') {
+    if (event.data.version !== version) {
+      event.source?.postMessage({ type: 'headsdown:stale', version });
+      return;
+    }
     event.waitUntil(
       (async () => {
         const cache = await caches.open(cacheName);

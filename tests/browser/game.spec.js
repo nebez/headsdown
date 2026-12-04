@@ -473,6 +473,10 @@ const updateTest = test.extend({
     try {
       const sources = ['index.html', 'manifest.webmanifest', 'src', 'public', 'scripts', 'THIRD-PARTY-NOTICES.md'];
       await Promise.all(sources.map(source => cp(source, join(fixture, source), { recursive: true })));
+      const catalog = join(fixture, 'src', 'decks.js');
+      const fullCatalog = await readFile(catalog, 'utf8');
+      // The installed release predates the three newest decks.
+      await writeFile(catalog, fullCatalog + '\ndecks.splice(-3);\n');
       const build = () => promisify(execFile)(process.execPath, [join(fixture, 'scripts/build.mjs')]);
       await build();
       server = await serveBuild(join(fixture, 'dist'), 0, asset => {
@@ -484,6 +488,7 @@ const updateTest = test.extend({
           const html = join(fixture, 'index.html');
           const first = await readFile(html, 'utf8');
           await writeFile(html, first.replace('</head>', '<meta name="test-release" content="two"></head>'));
+          await writeFile(catalog, fullCatalog);
           await writeFile(join(fixture, extraAsset), 'Second release');
           await build();
         },
@@ -497,6 +502,70 @@ const updateTest = test.extend({
       await rm(fixture, { recursive: true, force: true });
     }
   },
+});
+
+updateTest('a library left open discovers new decks without leaving or reloading the app', async ({
+  page, releases,
+}) => {
+  await page.clock.install();
+  await page.goto(releases.url);
+  await readyOffline(page);
+  const cards = page.locator('#deck-grid .deck');
+  await expect(cards).toHaveCount(decks.length - 3);
+  await releases.publish();
+
+  // Keep the same foreground window and connection throughout publication.
+  expect(await page.evaluate(() => document.visibilityState)).toBe('visible');
+  await page.clock.fastForward(60_000);
+  await expect(page.locator('#update-notice[data-state="downloading"]')).toBeVisible();
+  releases.finishDownload();
+  await expect(cards).toHaveCount(decks.length);
+  await expect(page.locator('#update-notice[data-state="updated"]')).toBeVisible();
+});
+
+updateTest('opening an installed copy checks for new decks at launch', async ({
+  context, page, releases,
+}) => {
+  await page.goto(releases.url);
+  await readyOffline(page);
+  await expect(page.locator('#deck-grid .deck')).toHaveCount(decks.length - 3);
+  await page.close();
+  await releases.publish();
+
+  const reopened = await context.newPage();
+  expect((await reopened.goto(releases.url)).fromServiceWorker()).toBe(true);
+  await expect(reopened.locator('#deck-grid .deck')).toHaveCount(decks.length - 3);
+  await expect(reopened.locator('#update-notice[data-state="downloading"]')).toBeVisible();
+  releases.finishDownload();
+  await expect(reopened.locator('#deck-grid .deck')).toHaveCount(decks.length);
+  await expect(reopened.locator('#update-notice[data-state="updated"]')).toBeVisible();
+});
+
+updateTest('restoring a window that missed its controller change catches up to the installed release', async ({
+  page, context, releases,
+}) => {
+  await page.addInitScript(() => {
+    navigator.serviceWorker.addEventListener('controllerchange', event => {
+      if (window.suppressWorkerSwitch) {
+        event.stopImmediatePropagation();
+        window.missedWorkerSwitch = true;
+      }
+    });
+  });
+  await page.goto(releases.url);
+  await readyOffline(page);
+  await page.evaluate(() => { window.suppressWorkerSwitch = true; });
+  await context.setOffline(true);
+  await releases.publish();
+  await context.setOffline(false);
+  await expect(page.locator('#update-notice[data-state="downloading"]')).toBeVisible();
+  releases.finishDownload();
+  await expect.poll(() => page.evaluate(() => window.missedWorkerSwitch)).toBe(true);
+  await expect(page.locator('#deck-grid .deck')).toHaveCount(decks.length - 3);
+
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(page.locator('#deck-grid .deck')).toHaveCount(decks.length);
+  await expect(page.locator('#update-notice[data-state="updated"]')).toBeVisible();
 });
 
 updateTest('shows a real download in both windows and confirms the update after the round', async ({
